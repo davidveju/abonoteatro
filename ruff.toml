@@ -1,0 +1,12 @@
+# Ruff para el proyecto: Python >= 3.10, runtime con el Python del sistema (sin venv).
+# Ruff es solo herramienta de desarrollo; no afecta a la ejecución.
+target-version = "py310"
+line-length = 88
+extend-exclude = ["var"]
+
+[lint]
+# Mismo set que usa el repo para revisar: estilo, imports, bugbear,
+# comprehensions, pyupgrade y simplificaciones.
+select = ["E", "W", "F", "I", "B", "C4", "UP", "SIM"]
+# E501: el formateador no parte comentarios ni cadenas largas; se revisa a mano.
+ignore = ["E501"]

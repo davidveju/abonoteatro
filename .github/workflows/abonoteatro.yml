@@ -1,0 +1,194 @@
+name: abonoteatro
+
+on:
+  schedule:
+    # L-V 08:07-18:37 Europe/Madrid, cada 30 min (22 pases/día).
+    # Minutos :07/:37 para evitar el pico de carga de GitHub en punto.
+    - cron: "7,37 8-18 * * 1-5"
+      timezone: "Europe/Madrid"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Pase en seco (no escribe estado ni entrega avisos)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: abonoteatro-pass
+  cancel-in-progress: false
+
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Restaurar estado cifrado (rama state)
+        env:
+          ABONO_STATE_KEY: ${{ secrets.ABONO_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p var/data var/profile config
+          if git fetch -q --depth=1 origin state 2>/dev/null; then
+            if [ -z "${ABONO_STATE_KEY:-}" ]; then
+              echo "::error::Falta el secreto ABONO_STATE_KEY para descifrar el estado"
+              exit 1
+            fi
+            STAGE="$RUNNER_TEMP/state-restore"
+            rm -rf "$STAGE"
+            mkdir -p "$STAGE"
+            git archive FETCH_HEAD | tar -x -C "$STAGE"
+            if [ ! -f "$STAGE/state.tar.gz.enc" ]; then
+              echo "::error::La rama state no contiene state.tar.gz.enc"
+              exit 1
+            fi
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 \
+              -in "$STAGE/state.tar.gz.enc" -out "$STAGE/state.tar.gz" \
+              -pass env:ABONO_STATE_KEY
+            tar -xzf "$STAGE/state.tar.gz" -C var
+            chmod 600 var/profile/storage_state.json 2>/dev/null || true
+            echo "Estado descifrado"
+          else
+            echo "Sin rama state todavía: primer pase (siembra silenciosa)"
+          fi
+
+      - name: Dependencias Python
+        run: python3 -m pip install -r requirements.txt
+
+      - name: Cache navegadores Playwright
+        uses: actions/cache@v4
+        with:
+          path: var/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}-v1
+
+      - name: Navegador de login
+        run: |
+          set -euo pipefail
+          if command -v google-chrome >/dev/null 2>&1 || [ -x /opt/google/chrome/chrome ]; then
+            echo "Chrome del runner: $(google-chrome --version 2>/dev/null || /opt/google/chrome/chrome --version)"
+          elif [ -d var/ms-playwright ] && [ -n "$(ls -A var/ms-playwright 2>/dev/null)" ]; then
+            echo "Chromium de Playwright restaurado de caché"
+          else
+            python3 -m playwright install --with-deps chromium
+          fi
+
+      - name: Preparar configuración
+        env:
+          ABONO_CONFIG_JSON: ${{ vars.ABONO_CONFIG_JSON }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib
+          p = pathlib.Path("config/abonoteatro.json")
+          raw = (os.environ.get("ABONO_CONFIG_JSON") or "").strip()
+          if raw:
+              json.loads(raw)  # validar antes de escribir
+              p.write_text(raw, encoding="utf-8")
+              print("config/abonoteatro.json desde la variable ABONO_CONFIG_JSON")
+          elif not p.exists():
+              example = pathlib.Path("config/abonoteatro.example.json")
+              p.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+              print("config/abonoteatro.json desde el example (avisa de todo)")
+          PY
+
+      - name: Comprobar clave de estado
+        if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
+        env:
+          ABONO_STATE_KEY: ${{ secrets.ABONO_STATE_KEY }}
+        run: |
+          if [ -z "${ABONO_STATE_KEY:-}" ]; then
+            echo "::error::Falta el secreto ABONO_STATE_KEY (cifrado del estado)"
+            exit 1
+          fi
+
+      - name: Pase abonoteatro
+        env:
+          TZ: Europe/Madrid
+          ABONO_EMAIL: ${{ secrets.ABONO_EMAIL }}
+          ABONO_PASSWORD: ${{ secrets.ABONO_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -o pipefail
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/scrape.py --dry-run 2>&1 | tee -a var/data/run_log.txt
+          else
+            python3 scripts/scrape.py 2>&1 | tee -a var/data/run_log.txt
+          fi
+
+      - name: Guardar estado cifrado (rama state)
+        if: always() && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+        env:
+          ABONO_STATE_KEY: ${{ secrets.ABONO_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ABONO_STATE_KEY:-}" ]; then
+            echo "::error::Falta el secreto ABONO_STATE_KEY"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("var/data/state.json")
+          try:
+              state = json.loads(p.read_text(encoding="utf-8"))
+          except Exception:
+              state = None
+          if isinstance(state, dict):
+              # Sin cachés intra-pase en el estado persistido.
+              p.write_text(
+                  json.dumps(state, ensure_ascii=False, separators=(",", ":")),
+                  encoding="utf-8",
+              )
+          PY
+          STAGE="$(mktemp -d)"
+          mkdir -p "$STAGE/var/data" "$STAGE/var/profile"
+          for f in state.json novelty_queue.json access_token.json last_relogin \
+                   last_fail_notify browser_info.json run_log.jsonl \
+                   unlinked_sessions.json; do
+            if [ -f "var/data/$f" ]; then
+              cp "var/data/$f" "$STAGE/var/data/$f"
+            fi
+          done
+          if [ -f "$STAGE/var/data/run_log.jsonl" ]; then
+            tail -n 3000 "$STAGE/var/data/run_log.jsonl" > "$STAGE/var/data/run_log.tail"
+            mv "$STAGE/var/data/run_log.tail" "$STAGE/var/data/run_log.jsonl"
+          fi
+          if [ -f var/profile/storage_state.json ]; then
+            cp var/profile/storage_state.json "$STAGE/var/profile/storage_state.json"
+          fi
+          if [ -z "$(find "$STAGE/var" -type f -print -quit)" ]; then
+            echo "Nada que guardar en state"
+            exit 0
+          fi
+          tar -czf "$STAGE/state.tar.gz" -C "$STAGE/var" .
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -md sha256 \
+            -in "$STAGE/state.tar.gz" -out "$STAGE/state.tar.gz.enc" \
+            -pass env:ABONO_STATE_KEY
+          mkdir -p "$STAGE/commit"
+          cp "$STAGE/state.tar.gz.enc" "$STAGE/commit/state.tar.gz.enc"
+          (
+            cd "$STAGE/commit"
+            export GIT_DIR="$GITHUB_WORKSPACE/.git"
+            export GIT_WORK_TREE="$STAGE/commit"
+            export GIT_INDEX_FILE="$RUNNER_TEMP/state-$$.idx"
+            rm -f "$GIT_INDEX_FILE"
+            git add -A
+            TREE=$(git write-tree)
+            COMMIT=$(git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit-tree "$TREE" -m "encrypted state snapshot $(date -u +%FT%TZ)")
+            git push -q --force origin "$COMMIT:refs/heads/state"
+          )
+          echo "Estado cifrado guardado en la rama state"

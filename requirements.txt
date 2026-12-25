@@ -1,0 +1,6 @@
+# Pineados a lo verificado (2ª pasada de review contra estas versiones).
+# Si subes major, re-ejecuta la batería completa antes de commitear.
+# NO añadir Pillow/ffmpeg: los carteles se descargan de la API, no se generan.
+curl_cffi==0.16.3
+playwright==1.64.1
+tzdata==2024.1          # zoneinfo("Europe/Madrid") fiable en contenedores mínimos

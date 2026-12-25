@@ -1,0 +1,11 @@
+# Proyecto autocontenido: se commitea todo excepto esto abajo.
+# Ajustes y secretos locales (gitignored); en Actions van por secretos.
+config/.env
+config/abonoteatro.json
+# Runtime: datos, sesión (= contraseña), perfil del navegador, media, logs.
+var/
+# Cachés de Python (se usa el intérprete del sistema, sin venv).
+__pycache__/
+*.pyc
+# Metadatos de Windows al copiar archivos.
+*:Zone.Identifier

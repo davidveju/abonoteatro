@@ -1,0 +1,24 @@
+{
+  "min_delay_s": 4.0,
+  "max_delay_s": 11.0,
+  "browser_channel": "chrome",
+  "viewport": null,
+  "user_agent": null,
+  "pin_client_hints": true,
+  "profile_dir": "var/profile/chrome",
+  "storage_state": "var/profile/storage_state.json",
+  "catalog_per_page": 1000,
+  "catalog_max_pages": 6,
+  "title_search_budget_per_day": 10,
+  "collide_budget_per_day": 4,
+  "daily_enrich_budget_per_day": 120,
+  "daily_enrich_budget_per_pass": 20,
+  "filters": [],
+  "exclude_filters": [],
+  "auto_relogin": true,
+  "relogin_cooldown_h": 12,
+  "auto_relogin_window": [
+    7,
+    22
+  ]
+}
