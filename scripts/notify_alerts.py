@@ -355,10 +355,10 @@ def caption(ev: dict, new_dates=None) -> str:
     # solo muestra las ya anunciadas.
     is_new_event = not new_set
     if is_new_event:
-        dates_new = [f"📅 {bold(_with_weekday(d))}" for d in raw_dates]
+        dates_new = [f"📅 *{_with_weekday(d)}*" for d in raw_dates]
         dates_old = []
     else:
-        dates_new = [f"📅 {bold(_with_weekday(d))}" for d in raw_dates if d in new_set]
+        dates_new = [f"📅 *{_with_weekday(d)}*" for d in raw_dates if d in new_set]
         dates_old = [f"📅 {_with_weekday(d)}" for d in raw_dates if d not in new_set]
         if new_set and not dates_new:
             # Pedían destacar fechas que no están: no inventar secciones.

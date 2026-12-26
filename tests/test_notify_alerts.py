@@ -60,7 +60,7 @@ class NotifyAlertsTests(unittest.TestCase):
         ev["start_display"] = "2026-11-01 19:00"
         text = na.caption(ev)
         self.assertIn(na.LBL_NEW, text)
-        self.assertIn(na.bold("2026-11-01 19:00"), text)
+        self.assertIn("*2026-11-01 19:00", text)
         self.assertNotIn(na.LBL_KNOWN, text)
         self.assertNotIn("Inicio:", text)
 
@@ -70,7 +70,7 @@ class NotifyAlertsTests(unittest.TestCase):
         ev["start_display"] = "2026-11-01 19:00"
         text = na.caption(ev)
         self.assertIn(na.LBL_NEW, text)
-        self.assertIn(na.bold("2026-12-01 20:00"), text)
+        self.assertIn("*2026-12-01 20:00", text)
         self.assertNotIn(na.LBL_KNOWN, text)
         self.assertNotIn("Inicio:", text)
 
@@ -81,7 +81,7 @@ class NotifyAlertsTests(unittest.TestCase):
         new_pos = text.index(na.LBL_NEW)
         old_pos = text.index(na.LBL_KNOWN)
         self.assertLess(new_pos, old_pos)
-        self.assertLess(text.index(na.bold("2026-12-01 20:00")), old_pos)
+        self.assertLess(text.index("*2026-12-01 20:00"), old_pos)
         self.assertGreater(text.index("2026-11-01 19:00"), old_pos)
 
     def test_caption_air_between_new_and_announced_sections(self):
@@ -117,7 +117,7 @@ class NotifyAlertsTests(unittest.TestCase):
         ev["dates"] = ["2026-11-05 19:30", "2026-11-06 20:00"]
         text = na.caption(ev, new_dates=["2026-11-06 20:00"])
         self.assertIn("2026-11-05 19:30 - Jueves", text)
-        self.assertIn(na.bold("2026-11-06 20:00 - Viernes"), text)
+        self.assertIn("*2026-11-06 20:00 - Viernes*", text)
 
     def _dates(self, n: int, month: int = 9, hour: str = "19:00") -> list:
         return [f"2026-{month:02d}-{d:02d} {hour}" for d in range(1, n + 1)]
