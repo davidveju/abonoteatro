@@ -52,6 +52,7 @@ import os
 import re
 import sys
 import unicodedata
+import urllib.parse
 from datetime import date
 from pathlib import Path
 
@@ -227,21 +228,34 @@ def _download_poster(ev: dict, dry_run: bool = False, api=None) -> str | None:
     return None
 
 
-def _maps_link(address: str) -> tuple[str, str]:
+
+
+def _maps_link(address: str, venue: str = "") -> tuple[str, str]:
     """Devuelve (dirección limpia, link a Google Maps o "").
 
-    Las coords [lat, lon] que trae la dirección NO se muestran en el texto
-    (ruido + números que confunden), pero SÍ alimentan el link: la dirección
-    visible queda linkada a Maps sin exponer ni un dígito GPS.
+    Para que el link apunte al RECINTO exacto (y no a unas coordenadas
+    sueltas que pueden caer en la calle), se busca por nombre de sala +
+    dirección. Las coords [lat, lon] solo se usan como respaldo cuando no
+    hay nombre de sala. Las coords NO se muestran en el texto.
     """
+    clean = _GPS_COORD.sub("", address or "").strip().rstrip(",")
+    venue_clean = _GPS_COORD.sub("", venue or "").strip()
+    if venue_clean:
+        query = venue_clean
+        if clean:
+            query = f"{venue_clean} {clean}"
+        url = (
+            "https://www.google.com/maps/search/?api=1&query="
+            + urllib.parse.quote(query)
+        )
+        return clean, url
     m = _GPS_COORD.search(address or "")
-    url = ""
     if m:
         url = (
             f"https://www.google.com/maps/search/?api=1&query={m.group(1)},{m.group(2)}"
         )
-    clean = _GPS_COORD.sub("", address or "").strip().rstrip(",")
-    return clean, url
+        return clean, url
+    return clean, ""
 
 
 LBL_NEW = f"🆕 {bold('Nuevas fechas:')}"
@@ -300,7 +314,7 @@ def caption(ev: dict, new_dates=None) -> str:
         loc.append(f"🎟️ Precio: {price:g}€")
     venue_raw = _oneline(ev.get("venue") or "")
     venue_clean = _GPS_COORD.sub("", venue_raw).strip()  # por si la sala trajera coords
-    addr, maps = _maps_link(_oneline(ev.get("address") or ""))
+    addr, maps = _maps_link(_oneline(ev.get("address") or ""), venue_raw)
     if not maps:
         # Las coords a veces vienen en la sala y no en la dirección.
         _, maps = _maps_link(venue_raw)
