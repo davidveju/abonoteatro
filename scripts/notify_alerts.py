@@ -587,12 +587,37 @@ def _telegram_credentials(
 
 
 def _telegram_post(url: str, *, data: dict, files: dict | None = None):
-    """POST a la Bot API (aislado para poder testear sin red)."""
-    from curl_cffi import requests as crequests
+    """POST a la Bot API (aislado para poder testear sin red).
 
-    # curl_cffi >=0.7 usa `multipart=` (no `files=`) para form-data.
-    if files is not None:
-        return crequests.post(url, data=data, multipart=files, timeout=30)
+    curl_cffi no acepta `files=`: hay que armar un `CurlMime` y pasarlo como
+    `multipart=`. Los campos de `data` los añade curl_cffi automáticamente
+    (ver utils.py: multipart.addpart por cada clave de data).
+    """
+    from curl_cffi import requests as crequests
+    from curl_cffi import CurlMime
+
+    if files:
+        mime = CurlMime()
+        try:
+            for name, spec in files.items():
+                # spec: (filename, content, mime) o dict
+                if isinstance(spec, dict):
+                    filename = spec.get("filename") or spec.get("name") or name
+                    content = spec.get("content") or spec.get("data")
+                    ctype = spec.get("content_type") or spec.get("mime")
+                else:
+                    filename, content, ctype = spec[0], spec[1], spec[2] if len(spec) > 2 else None
+                mime.addpart(
+                    name=name,
+                    data=content if isinstance(content, (bytes, bytearray)) else bytes(content),
+                    filename=filename,
+                    content_type=ctype,
+                )
+            return crequests.post(url, data=data, multipart=mime, timeout=30)
+        finally:
+            # curl_cffi no cierra el mime automáticamente; liberar.
+            with contextlib.suppress(Exception):
+                mime.close()
     return crequests.post(url, data=data, timeout=30)
 
 
