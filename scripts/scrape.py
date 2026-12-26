@@ -1717,6 +1717,7 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
     sweep_due = (
         state.get("last_catalog_sweep") != today_s
         or not state.get("catalog_full_seen")
+        or os.environ.get("ABONO_FORCE_NOVELTY", "").lower() in ("1", "true", "yes")
     )
     if unknown_keys and not sweep_due:
         print(
