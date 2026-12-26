@@ -154,6 +154,75 @@ def _with_weekday(date_str: str) -> str:
     return f"{date_str} - {unicodedata.normalize('NFC', wd)}"
 
 
+import hashlib
+
+_POSTER_EXT = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+_POSTER_MAX_BYTES = 12 * 1024 * 1024  # cartel anormalmente grande: se ignora
+
+
+def _relative_photo(abs_path: str) -> str:
+    """Ruta de cartel relativa a var/data (portable ante mudanzas)."""
+    try:
+        return str(Path(abs_path).relative_to(DATA).as_posix()) if abs_path else ""
+    except ValueError:
+        return abs_path
+
+
+def _download_poster(ev: dict, dry_run: bool = False, api=None) -> str | None:
+    """Descarga el cartel a var/data/media y devuelve la ruta local (fail-soft)."""
+    if dry_run or not ev:
+        return None
+    photos = ev.get("photos") or []
+    if not photos or not isinstance(photos[0], str):
+        return None
+    url = photos[0]
+    parts = url.split("?")[0].rstrip("/").split("/")
+    pid = parts[-2] if len(parts) >= 2 and parts[-1] == "raw" else parts[-1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{4,}", pid or ""):
+        pid = hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
+    pid = re.sub(r"[^A-Za-z0-9_-]", "_", pid)
+    dest_dir = DATA / "media"
+    for _ext in (".jpg", ".png", ".webp", ".gif"):
+        _cached = dest_dir / f"{pid}{_ext}"
+        try:
+            if _cached.is_file() and _cached.stat().st_size > 1024:
+                return str(_cached)
+        except OSError:
+            pass
+    try:
+        from curl_cffi import requests as crequests
+
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        r = crequests.get(url, timeout=15, impersonate="chrome131")
+        if r.status_code != 200 or len(r.content) <= 1024:
+            return None
+        if len(r.content) > _POSTER_MAX_BYTES:
+            return None
+        ctype = ""
+        with contextlib.suppress(Exception):
+            ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if not ctype.startswith("image/"):
+            return None
+        dest = dest_dir / f"{pid}{_POSTER_EXT.get(ctype, '.jpg')}"
+        tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
+        try:
+            tmp.write_bytes(r.content)
+            os.replace(tmp, dest)
+        except OSError:
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)
+            raise
+        return str(dest)
+    except Exception as e:
+        print(f"(cartel no descargable: {e})", file=sys.stderr)
+    return None
+
+
 def _maps_link(address: str) -> tuple[str, str]:
     """Devuelve (dirección limpia, link a Google Maps o "").
 

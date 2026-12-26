@@ -1790,6 +1790,24 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
             file=sys.stderr,
         )
 
+    # Forzar una novedad (solo para pruebas manuales): marca el primer
+    # evento filtrable del catálogo como novedad, aunque ya estuviera en `seen`.
+    if (
+        os.environ.get("ABONO_FORCE_NOVELTY", "").lower() in ("1", "true", "yes")
+        and catalog_fetched
+        and state.get("catalog_full_seen")
+        and not novelty
+    ):
+        for eid, ev in (listing or {}).items():
+            if isinstance(ev, dict) and _event_matches(ev):
+                seen.pop(eid, None)
+                novelty.append(eid)
+                print(
+                    f"🧪 Forzando novedad de prueba: {ev.get('name')}",
+                    file=sys.stderr,
+                )
+                break
+
     # 3. Calendario: SIEMPRE mes actual + siguiente (ya precargados)
     #    y, si hay novedades accionables, sus meses futuros (máx 2 extra).
     dates_by_event: dict[str, list[str]] = {}

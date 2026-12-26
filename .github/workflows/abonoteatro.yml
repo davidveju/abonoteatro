@@ -12,6 +12,10 @@ on:
         description: "Pase en seco (no escribe estado ni entrega avisos)"
         type: boolean
         default: false
+      force_novelty:
+        description: "Fuerza una novedad de prueba (envia un aviso real)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -120,6 +124,7 @@ jobs:
           ABONO_PASSWORD: ${{ secrets.ABONO_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ABONO_FORCE_NOVELTY: ${{ inputs.force_novelty && '1' || '0' }}
         run: |
           set -o pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
