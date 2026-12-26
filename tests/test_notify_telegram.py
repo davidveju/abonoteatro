@@ -141,7 +141,7 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         url, data, files = calls[0]
         self.assertTrue(url.endswith("/botTOKEN/sendPhoto"))
-        self.assertEqual(data, {"chat_id": "123", "caption": "hola"})
+        self.assertEqual(data, {"chat_id": "123", "caption": "hola", "parse_mode": "Markdown"})
         self.assertIn("photo", files)
         name, content, mime = files["photo"]
         self.assertEqual(name, "cartel.jpg")
@@ -161,7 +161,7 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertTrue(ok, err)
         url, data, files = calls[0]
         self.assertTrue(url.endswith("/botTOKEN/sendMessage"))
-        self.assertEqual(data, {"chat_id": "123", "text": "hola"})
+        self.assertEqual(data, {"chat_id": "123", "text": "hola", "parse_mode": "Markdown"})
         self.assertIsNone(files)
 
     def test_send_telegram_error_is_reported_and_hides_token(self):
