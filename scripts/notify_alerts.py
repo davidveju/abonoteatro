@@ -274,7 +274,15 @@ def caption(ev: dict, new_dates=None) -> str:
     usa la dirección como texto (caso raro).
     """
     title_raw = _oneline(ev.get("title", "?"))
-    head = [f"🎭 {bold(title_raw)}", ""]
+    # El título va en negrita nativa de Telegram (*...* en Markdown) para que
+    # los acentos (Á, É, Í, Ó, Ú, Ñ…) se rendericen correctamente: los glifos
+    # Unicode bold no tienen variantes acentuadas y el acento combinado se
+    # desplazaba. Los caracteres especiales de Markdown se escapan para no
+    # romper el parseo.
+    title_md = title_raw.replace("\\", "\\\\").replace("*", "\\*").replace(
+        "_", "\\_"
+    ).replace("`", "\\`").replace("[", "\\[").replace("]", "\\]")
+    head = [f"🎭 *{title_md}*", ""]
     loc = []
     price = ev.get("price")
     if isinstance(price, bool):

@@ -45,7 +45,7 @@ class NotifyAlertsTests(unittest.TestCase):
         ev = self._event()
         ev["photo"] = "media/no-existe.jpg"
         text, photo = na.format_one(ev)
-        self.assertIn("𝗢𝗯𝗿𝗮", text)
+        self.assertIn("*Obra*", text)
         self.assertEqual(photo, "")
 
     def test_queue_with_bom_is_readable(self):

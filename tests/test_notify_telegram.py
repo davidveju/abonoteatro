@@ -72,7 +72,7 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertFalse(self.queue.exists())
         self.assertEqual(len(self.sent), 1)
         text, photo, token, chat_id = self.sent[0]
-        self.assertIn("𝗢𝗯𝗿𝗮", text)
+        self.assertIn("*Obra*", text)
         self.assertEqual(photo, str(self.photo.resolve()))
         self.assertEqual(token, "tok")
         self.assertEqual(chat_id, "123")
