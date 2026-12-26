@@ -1799,7 +1799,6 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
         os.environ.get("ABONO_FORCE_NOVELTY", "").lower() in ("1", "true", "yes")
         and catalog_fetched
         and state.get("catalog_full_seen")
-        and not novelty
     ):
         for eid, ev in (listing or {}).items():
             if isinstance(ev, dict):
