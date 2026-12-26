@@ -13,7 +13,7 @@ entra en el login; la extracción es API pura (`curl_cffi`,
 ## Cómo funciona
 
 El único modo de ejecución es el pase de vigilancia que lanza el workflow
-`.github/workflows/abonoteatro.yml` (L–V 08:07–18:37 Europe/Madrid, cada
+`.github/workflows/abonoteatro.yml` (L–D 08:07–19:37 Europe/Madrid, cada
 30 min):
 
 - **Rutina** (2 requests): baja los calendarios del mes actual y el
