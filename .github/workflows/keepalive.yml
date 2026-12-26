@@ -1,0 +1,26 @@
+name: keepalive
+
+on:
+  schedule:
+    - cron: "0 0 * * 0"
+      timezone: "Europe/Madrid"
+      timezone: "Europe/Madrid"
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Commit de actividad (evita desactivación a los 60 días)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Un commit vacío cuenta como actividad del repositorio.
+          git commit --allow-empty -m "chore: keepalive $(date -u +%FT%TZ)"
+          git push origin HEAD:main

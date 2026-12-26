@@ -103,9 +103,10 @@ Detalles de operación:
 - **Repo público**: los logs de Actions son públicos y no se suben
   artefactos. El workflow solo tiene `schedule` y `workflow_dispatch`: no
   añadas `pull_request` / `pull_request_target` que expongan secretos a
-  forks. Los workflows programados en repo público se desactivan tras
-  60 días sin actividad del repositorio (hace falta actividad periódica o
-  reactivarlo). A cambio, los minutos de Actions son gratis/ilimitados.
+  forks. Un workflow separado (`.github/workflows/keepalive.yml`) hace un
+  commit vacío cada domingo para que GitHub no desactive el cron a los
+  60 días sin actividad. A cambio, los minutos de Actions son
+  gratis/ilimitados.
 - **Cron de GitHub**: puede retrasarse unos minutos (o perderse un pase
   bajo carga); el siguiente diff recupera el cambio.
 - **Ante captcha/403/429**: el pase para y avisa; no insistir ni relanzar
