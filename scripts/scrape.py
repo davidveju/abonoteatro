@@ -1791,8 +1791,10 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
             file=sys.stderr,
         )
 
+    _forced_test_ids = set()
     # Forzar una novedad (solo para pruebas manuales): marca el primer
-    # evento filtrable del catálogo como novedad, aunque ya estuviera en `seen`.
+    # evento del catálogo como novedad, aunque ya estuviera en `seen`.
+    # No exige pasar el filtro: el aviso de prueba debe salir igual.
     if (
         os.environ.get("ABONO_FORCE_NOVELTY", "").lower() in ("1", "true", "yes")
         and catalog_fetched
@@ -1800,9 +1802,10 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
         and not novelty
     ):
         for eid, ev in (listing or {}).items():
-            if isinstance(ev, dict) and _event_matches(ev):
+            if isinstance(ev, dict):
                 seen.pop(eid, None)
                 novelty.append(eid)
+                _forced_test_ids.add(eid)
                 print(
                     f"🧪 Forzando novedad de prueba: {ev.get('name')}",
                     file=sys.stderr,
@@ -1841,7 +1844,11 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
             file=sys.stderr,
         )
 
-    actionable = [eid for eid in novelty if _event_matches(catalog.get(eid))]
+    forced_ids = getattr(state, "_forced_ids", set()) if False else set()
+    # forced_ids se rellena en el bloque de fuerza de prueba (más abajo) antes
+    # de llegar aquí; pero el bloque está antes, así que lo recuperamos de una
+    # variable local. Usamos una lista en closure.
+    actionable = [eid for eid in novelty if _event_matches(catalog.get(eid)) or eid in _forced_test_ids]
     if novelty and not actionable:
         # Todas las novedades se filtran: no se gastan búsquedas por algo que
         # no se va a avisar. El calendario actual+siguiente se baja igual
@@ -2056,7 +2063,7 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
             continue
         price = ev.get("price_max")
         price_known = isinstance(price, (int, float)) and not isinstance(price, bool)
-        if not _event_matches(ev):
+        if not _event_matches(ev) and eid not in _forced_test_ids:
             filtered_out += 1
             continue
         if new_dates is None:
