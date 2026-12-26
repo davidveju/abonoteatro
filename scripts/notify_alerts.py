@@ -102,11 +102,11 @@ def bold(s: str) -> str:
     estos glifos SÍ se ven bold. Solo letras (la URL queda ASCII).
     Tildes: NFD + base bold + diacrítico combinado (Á→𝐀́): sin esto la vocal
     con tilde quedaba sin negrita."""
-    # NFD: descompone las tildes (Á -> A + ´) para que la base se ponga en
-    # negrita (glifo bold) y el diacrítico combinado se mantenga encima.
-    # Con NFC las vocales acentuadas quedaban sin negrita (peso distinto al
-    # resto del título, que es lo que se veía "raro").
-    s = unicodedata.normalize("NFD", s or "")
+    # NFC: se mantienen las tildes precompuestas (Á). Las vocales acentuadas
+    # no se ponen en negrita (no hay glifo bold con acento en Unicode), pero
+    # el acento queda bien colocado. La alternativa NFD (base bold + acento
+    # combinado) desplaza el acento en Telegram.
+    s = unicodedata.normalize("NFC", s or "")
     out = []
     for ch in s:
         if unicodedata.combining(ch):
