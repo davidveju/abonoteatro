@@ -102,7 +102,11 @@ def bold(s: str) -> str:
     estos glifos SÍ se ven bold. Solo letras (la URL queda ASCII).
     Tildes: NFD + base bold + diacrítico combinado (Á→𝐀́): sin esto la vocal
     con tilde quedaba sin negrita."""
-    s = unicodedata.normalize("NFC", s or "")
+    # NFD: descompone las tildes (Á -> A + ´) para que la base se ponga en
+    # negrita (glifo bold) y el diacrítico combinado se mantenga encima.
+    # Con NFC las vocales acentuadas quedaban sin negrita (peso distinto al
+    # resto del título, que es lo que se veía "raro").
+    s = unicodedata.normalize("NFD", s or "")
     out = []
     for ch in s:
         if unicodedata.combining(ch):
