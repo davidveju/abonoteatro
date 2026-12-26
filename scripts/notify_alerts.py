@@ -389,6 +389,24 @@ def format_one(ev: dict) -> tuple[str, str]:
             ok = False
         if not ok:
             photo_path = None  # fail-soft: sin cartel, aviso como texto
+    # Reintento en un pase posterior (cola persistida sin media/): intenta
+    # redescargar el cartel desde la URL cacheada en el evento.
+    if photo_path is None:
+        photos = ev.get("photos")
+        if isinstance(photos, list) and photos:
+            ev["photo"] = _relative_photo(
+                _download_poster(ev, False) or ""
+            )
+            new_photo = ev.get("photo")
+            if new_photo:
+                candidate = DATA / Path(
+                    os.path.expandvars(os.path.expanduser(str(new_photo)))
+                )
+                try:
+                    if candidate.is_file() and candidate.stat().st_size > 0:
+                        photo_path = candidate
+                except OSError:
+                    photo_path = None
     return text, str(photo_path) if photo_path else ""
 
 
@@ -539,13 +557,21 @@ def _send_telegram(
                 }.get(ext, "image/jpeg")
                 r = _telegram_post(
                     f"{TELEGRAM_API}/bot{token}/sendPhoto",
-                    data={"chat_id": chat_id, "caption": msg},
+                    data={
+                        "chat_id": chat_id,
+                        "caption": msg,
+                        "parse_mode": "Markdown",
+                    },
                     files={"photo": (p.name, p.read_bytes(), mime)},
                 )
                 return _telegram_result(r)
         r = _telegram_post(
             f"{TELEGRAM_API}/bot{token}/sendMessage",
-            data={"chat_id": chat_id, "text": msg},
+            data={
+                "chat_id": chat_id,
+                "text": msg,
+                "parse_mode": "Markdown",
+            },
         )
         return _telegram_result(r)
     except Exception as e:

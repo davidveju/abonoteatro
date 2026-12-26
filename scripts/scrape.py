@@ -2074,6 +2074,9 @@ def cmd_pass(api: AbonoAPI, dry_run: bool) -> int:
             # Ruta RELATIVA a var/data: si la carpeta del repo se mueve,
             # la cola sigue valiendo (se resuelve contra ROOT al entregar).
             "photo": _relative_photo(_download_poster(ev, dry_run, api) or ""),
+            # URL del cartel para poder redescargarla si la cola se reintenta
+            # en un pase posterior (var/data/media no se persiste en GHA).
+            "photos": [p for p in (ev.get("photos") or []) if isinstance(p, str)],
         }
         if new_dates is not None:
             item["new_dates"] = new_dates
