@@ -503,7 +503,10 @@ def _telegram_post(url: str, *, data: dict, files: dict | None = None):
     """POST a la Bot API (aislado para poder testear sin red)."""
     from curl_cffi import requests as crequests
 
-    return crequests.post(url, data=data, files=files, timeout=30)
+    # curl_cffi >=0.7 usa `multipart=` (no `files=`) para form-data.
+    if files is not None:
+        return crequests.post(url, data=data, multipart=files, timeout=30)
+    return crequests.post(url, data=data, timeout=30)
 
 
 def _send_telegram(
