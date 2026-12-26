@@ -621,8 +621,17 @@ def _telegram_post(url: str, *, data: dict, files: dict | None = None):
     return crequests.post(url, data=data, timeout=30)
 
 
+
+
+def _chat_data(chat_id, field, msg, parse_mode):
+    data = {"chat_id": chat_id, field: msg}
+    if parse_mode:
+        data["parse_mode"] = parse_mode
+    return data
+
+
 def _send_telegram(
-    text: str, photo: str, token: str, chat_id: str
+    text: str, photo: str, token: str, chat_id: str, parse_mode: str = "Markdown"
 ) -> tuple[bool, str]:
     """Envía UN aviso por la Bot API: foto+caption o solo texto.
 
@@ -651,21 +660,13 @@ def _send_telegram(
                 }.get(ext, "image/jpeg")
                 r = _telegram_post(
                     f"{TELEGRAM_API}/bot{token}/sendPhoto",
-                    data={
-                        "chat_id": chat_id,
-                        "caption": msg,
-                        "parse_mode": "Markdown",
-                    },
+                    data=_chat_data(chat_id, "caption", msg, parse_mode),
                     files={"photo": (p.name, p.read_bytes(), mime)},
                 )
                 return _telegram_result(r)
         r = _telegram_post(
             f"{TELEGRAM_API}/bot{token}/sendMessage",
-            data={
-                "chat_id": chat_id,
-                "text": msg,
-                "parse_mode": "Markdown",
-            },
+            data=_chat_data(chat_id, "text", msg, parse_mode),
         )
         return _telegram_result(r)
     except Exception as e:

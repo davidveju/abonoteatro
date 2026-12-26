@@ -2454,7 +2454,7 @@ def _notify_failure(
         import notify_alerts
 
         tok, chat = notify_alerts._telegram_credentials()
-        ok, err = notify_alerts._send_telegram(alert, "", tok, chat)
+        ok, err = notify_alerts._send_telegram(alert, "", tok, chat, parse_mode="")
         if not ok:
             print(f"ERROR avisando del fallo por Telegram: {err}", file=sys.stderr)
     except Exception as e:

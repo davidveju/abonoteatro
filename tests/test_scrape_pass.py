@@ -343,7 +343,7 @@ class FailureAlertTests(unittest.TestCase):
             last_fail = Path(td) / "last_fail_notify"
             calls = []
             old_send = na._send_telegram
-            na._send_telegram = lambda text, photo, token, chat: (
+            na._send_telegram = lambda text, photo, token, chat, parse_mode="": (
                 calls.append((text, photo, token, chat)) or (True, "")
             )
             try:
